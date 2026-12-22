@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Arbre de famille</title>
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#12141b);--ink:light-dark(#1a1c22,#eceef5);--mut:light-dark(#5a6072,#a8afc2);--line:light-dark(#8f98b3,#59627c);--blue:light-dark(#1c3aa8,#a3b8ff);--red:light-dark(#bf2430,#ff8f8a)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:1.125rem/1.5 "Hanken Grotesk",system-ui,sans-serif;padding:24px}
+form{width:min(100%,440px)}h1{font-size:2.5rem;line-height:1.1;margin:0 0 12px;color:var(--blue)}p{margin:0 0 26px;color:var(--mut)}
+label{display:block;font-weight:600;margin-bottom:8px}#c{width:100%;height:60px;padding:0 16px;font:inherit;font-size:1.25rem;color:inherit;background:var(--bg);border:1.5px solid var(--line);border-radius:8px}
+.r{display:flex;align-items:center;gap:12px;font-weight:400;margin:18px 0;min-height:44px}.r input{width:24px;height:24px;accent-color:var(--blue)}
+button{width:100%;min-height:60px;border:0;border-radius:8px;background:var(--blue);color:var(--bg);font:inherit;font-size:1.25rem;font-weight:600;cursor:pointer}button:disabled{opacity:.6}
+#m{margin:16px 0 0;color:var(--red);min-height:1.5em}:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+</style>
+</head>
+<body>
+<form id="f" hidden><h1>Arbre de famille</h1><p>Cette page est réservée à la famille. Le mot de passe est fait de quatre mots, à taper avec des espaces.</p>
+<label for="c">Les quatre mots</label><input id="c" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+<label class="r"><input id="k" type="checkbox" checked> Ne plus demander sur cet appareil</label>
+<button id="b">Entrer</button><p id="m" role="alert"></p></form>
+<script>
+(async()=>{const $=i=>document.getElementById(i),un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),K='famille-cle',S=crypto.subtle;
+let P;const lire=async()=>P??=await fetch('arbre.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('reseau');return r.json()});
+const net=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]+/g,' ').trim();
+const ouvrir=async raw=>{const p=await lire(),k=await S.importKey('raw',raw,'AES-GCM',false,['decrypt']),z=await S.decrypt({name:'AES-GCM',iv:un(p.iv)},k,un(p.d));
+ const t=await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text();document.open();document.write(t);document.close()};
+let g=null;try{g=localStorage.getItem(K)}catch(e){}
+if(g){try{return await ouvrir(un(g))}catch(e){if(e.message!=='reseau')try{localStorage.removeItem(K)}catch(e){}}}
+$('f').hidden=false;$('c').focus();
+$('f').onsubmit=async e=>{e.preventDefault();$('b').disabled=true;$('m').textContent='';
+ try{const p=await lire(),m=await S.importKey('raw',new TextEncoder().encode(net($('c').value)),'PBKDF2',false,['deriveBits']),raw=new Uint8Array(await S.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:un(p.sel),iterations:p.n},m,256)),garder=$('k').checked;
+  if(garder)try{localStorage.setItem(K,btoa(String.fromCharCode(...raw)))}catch(e){}
+  try{await ouvrir(raw)}catch(e){try{localStorage.removeItem(K)}catch(e){}throw e}}
+ catch(e){$('m').textContent=e.message==='reseau'?'La page ne se charge pas. Vérifie ta connexion et réessaie.':'Ce ne sont pas les bons mots. Vérifie l\'orthographe et réessaie.';$('b').disabled=false}}})();
+</script>
+</body>
+</html>
